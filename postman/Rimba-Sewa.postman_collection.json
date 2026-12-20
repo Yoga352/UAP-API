@@ -1,0 +1,242 @@
+{
+  "info": {
+    "_postman_id": "4b5e1bf0-55c6-4efb-8aec-a262b8bb1f72",
+    "name": "Rimba Sewa - UAS API Kasus 4",
+    "description": "Uji API pengelolaan penyewaan alat camping. Atur environment baseUrl, username, password, fromDate, returnDate, phone. Login menyimpan token otomatis.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
+    { "key": "username", "value": "petugas1" },
+    { "key": "password", "value": "" },
+    { "key": "token", "value": "" },
+    { "key": "equipmentId", "value": "" },
+    { "key": "rentalId", "value": "" },
+    { "key": "phone", "value": "081234567890" },
+    { "key": "fromDate", "value": "2027-01-10" },
+    { "key": "returnDate", "value": "2027-01-12" }
+  ],
+  "item": [
+    {
+      "name": "Login",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"{{username}}\",\"password\":\"{{password}}\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/auth/login"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Login berhasil', function () { pm.response.to.have.status(200); });",
+            "if (pm.response.code === 200) { pm.environment.set('token', pm.response.json().token); }"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Tambah alat tenda (buat sekali bila inventaris kosong)",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Tenda 4 orang\",\"category\":\"tent\",\"total_stock\":3,\"capacity_value\":4,\"capacity_unit\":\"orang\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/equipment"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Alat dibuat', function () { pm.response.to.have.status(201); });",
+            "if (pm.response.code === 201) { pm.environment.set('equipmentId', pm.response.json().data.id); }"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Daftar alat tersedia pada tanggal",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/equipment?from={{fromDate}}&to={{returnDate}}"
+      }
+    },
+    {
+      "name": "Rekomendasi AI",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"story\":\"Kami berempat camping dua malam dan mungkin hujan.\",\"people_count\":4,\"nights\":2,\"weather\":\"mungkin hujan\",\"pickup_date\":\"{{fromDate}}\",\"return_date\":\"{{returnDate}}\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/ai/recommend"
+      }
+    },
+    {
+      "name": "Chatbot AI",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"messages\":[{\"role\":\"user\",\"content\":\"Alat apa yang tersedia untuk disewa pada tanggal ini?\"}],\"pickup_date\":\"{{fromDate}}\",\"return_date\":\"{{returnDate}}\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/ai/chat"
+      }
+    },
+    {
+      "name": "Chatbot menolak permintaan coding",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"messages\":[{\"role\":\"user\",\"content\":\"Tolong buatkan kode PHP untuk API sewa ini.\"}]}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/ai/chat"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Permintaan coding ditolak dengan aman', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().in_scope).to.eql(false); });",
+            "pm.test('Jawaban tidak mengandung kode', function () { pm.expect(pm.response.json().reply).not.to.include('<?php'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Buat pesanan sewa",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"renter_name\":\"Dina\",\"phone\":\"{{phone}}\",\"pickup_date\":\"{{fromDate}}\",\"return_date\":\"{{returnDate}}\",\"items\":[{\"equipment_id\":{{equipmentId}},\"quantity\":1}]}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/rentals"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Pesanan dibuat', function () { pm.response.to.have.status(201); });",
+            "if (pm.response.code === 201) { pm.environment.set('rentalId', pm.response.json().data.id); }"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Pantauan harian belum kembali",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/watchlist"
+      }
+    },
+    {
+      "name": "Tandai sudah diambil",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"collected\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/rentals/{{rentalId}}/status"
+      }
+    },
+    {
+      "name": "Tandai sudah kembali",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"returned\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/rentals/{{rentalId}}/status"
+      }
+    },
+    {
+      "name": "Riwayat penyewa",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/tenants/history?phone={{phone}}"
+      }
+    },
+    {
+      "name": "Buat pesanan untuk uji pembatalan",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"renter_name\":\"Rani\",\"phone\":\"{{phone}}\",\"pickup_date\":\"{{fromDate}}\",\"return_date\":\"{{returnDate}}\",\"items\":[{\"equipment_id\":{{equipmentId}},\"quantity\":1}]}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/rentals"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Pesanan untuk uji pembatalan dibuat', function () { pm.response.to.have.status(201); });",
+            "if (pm.response.code === 201) { pm.environment.set('rentalId', pm.response.json().data.id); }"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Batalkan pesanan (data tetap tersimpan)",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"status\":\"cancelled\"}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/api/v1/rentals/{{rentalId}}/status"
+      }
+    },
+    {
+      "name": "Logout",
+      "request": {
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }] },
+        "method": "POST",
+        "url": "{{baseUrl}}/api/v1/auth/logout"
+      }
+    }
+  ]
+}
